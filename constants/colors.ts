@@ -1,0 +1,62 @@
+export const lightColors = {
+  primary: "#5E72E4",
+  primaryLight: "#7385F2",
+  primaryDark: "#4A5ABA",
+  secondary: "#8A98E8",
+  accent: "#6C63FF",
+  success: "#2DCE89",
+  info: "#11CDEF",
+  warning: "#FB6340",
+  warningLight: "#FFF5F3",
+  danger: "#F5365C",
+  dangerLight: "#FFF5F5",
+  background: "#FFFFFF",
+  card: "#F7FAFC",
+  text: "#1A1F36",
+  textSecondary: "#8898AA",
+  border: "#E9ECEF",
+  notification: "#FF3B30",
+  shadow: "rgba(0, 0, 0, 0.1)",
+  overlay: "rgba(0, 0, 0, 0.5)",
+  transparent: "transparent",
+  white: "#FFFFFF",
+  black: "#000000",
+  surface: "#FFFFFF",
+};
+
+export const darkColors = {
+  primary: "#7385F2",
+  primaryLight: "#8A98E8",
+  primaryDark: "#5E72E4",
+  secondary: "#6C7CE8",
+  accent: "#8A7FFF",
+  success: "#2DCE89",
+  info: "#11CDEF",
+  warning: "#FB6340",
+  warningLight: "#2A1A17",
+  danger: "#F5365C",
+  dangerLight: "#2A1A1A",
+  background: "#0F0F23",
+  card: "#1A1B3A",
+  text: "#FFFFFF",
+  textSecondary: "#A0A3BD",
+  border: "#2D2F4F",
+  notification: "#FF3B30",
+  shadow: "rgba(0, 0, 0, 0.3)",
+  overlay: "rgba(0, 0, 0, 0.7)",
+  transparent: "transparent",
+  white: "#FFFFFF",
+  black: "#000000",
+  surface: "#1A1B3A",
+};
+
+// Default export for backward compatibility
+export const colors = lightColors;
+
+export const gradients = {
+  primary: ["#5E72E4", "#825EE4"],
+  success: ["#2DCE89", "#2DCECB"],
+  info: ["#11CDEF", "#1171EF"],
+  warning: ["#FB6340", "#FBB140"],
+  danger: ["#F5365C", "#F56036"],
+};
