@@ -50,7 +50,7 @@ export default function LoginScreen() {
   };
 
   const handleForgotPassword = () => {
-    router.push('/forgot-password');
+    Alert.alert('Password Reset', 'Password reset is not available in local mode. Please contact support if you need help.');
   };
 
   const handleSignUp = () => {

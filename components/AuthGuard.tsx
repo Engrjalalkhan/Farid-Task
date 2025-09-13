@@ -50,8 +50,8 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children }) => {
     // Only navigate after component is mounted
     if (!mounted) return;
     
-    // Only redirect to login if Supabase is configured and no user after loading
-    if (!loading && !user && isSupabaseConfigured) {
+    // Always redirect to login if no user after loading
+    if (!loading && !user) {
       // Use setTimeout to ensure navigation happens after render
       setTimeout(() => {
         router.replace('/login');
@@ -63,7 +63,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children }) => {
     if (user) {
       checkUserProfile();
     }
-  }, [mounted, user, loading, checkUserProfile, isSupabaseConfigured]);
+  }, [mounted, user, loading, checkUserProfile]);
 
   useEffect(() => {
     // Only navigate after component is mounted

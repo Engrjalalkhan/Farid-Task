@@ -89,12 +89,7 @@ export default function TabLayout() {
       </Tabs>
   );
   
-  // If Supabase is not configured, skip AuthGuard
-  if (!isSupabaseConfigured) {
-    console.log('Supabase not configured, skipping AuthGuard');
-    return TabsComponent;
-  }
-  
+  // Always wrap tabs with AuthGuard to ensure login requirement
   return (
     <AuthGuard>
       {TabsComponent}

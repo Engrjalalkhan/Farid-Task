@@ -1,105 +1,57 @@
-import { Session, User, AuthChangeEvent } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
 import createContextHook from '@nkzw/create-context-hook';
-import { supabase, clearAuthStorage } from '@/lib/supabase';
+import { 
+  createUser, 
+  authenticateUser, 
+  createSession, 
+  getCurrentSession, 
+  getCurrentUser, 
+  clearSession,
+  updateUserProfile,
+  deleteUserAccount,
+  type LocalUser,
+  type LocalSession 
+} from '@/utils/local-auth';
 
 interface AuthContextType {
-  user: User | null;
-  session: Session | null;
+  user: LocalUser | null;
+  session: LocalSession | null;
   loading: boolean;
+  isAuthenticated: boolean;
   signUp: (email: string, password: string, fullName?: string) => Promise<{ error: any; needsSurvey?: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
-
   signOut: () => Promise<{ error: any }>;
-  resetPassword: (email: string) => Promise<{ error: any }>;
+  updateProfile: (updates: Partial<Omit<LocalUser, 'id' | 'email' | 'password'>>) => Promise<{ error: any }>;
+  deleteAccount: () => Promise<{ error: any }>;
 }
 
 export const [AuthProvider, useAuth] = createContextHook<AuthContextType>(() => {
-  // Check if Supabase is properly configured
-  const isSupabaseConfigured = Boolean(
-    process.env.EXPO_PUBLIC_SUPABASE_URL && 
-    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY &&
-    process.env.EXPO_PUBLIC_SUPABASE_URL !== 'https://placeholder.supabase.co' &&
-    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY !== 'placeholder-key'
-  );
-
-  // Initialize with mock user if Supabase is not configured
-  const initializeMockUser = () => {
-    if (!isSupabaseConfigured) {
-      const mockUser: User = {
-        id: 'demo-user-123',
-        email: 'demo@example.com',
-        aud: 'authenticated',
-        created_at: new Date().toISOString(),
-        app_metadata: {},
-        user_metadata: { full_name: 'Demo User' },
-        role: 'authenticated',
-        updated_at: new Date().toISOString(),
-        email_confirmed_at: new Date().toISOString(),
-        last_sign_in_at: new Date().toISOString(),
-        phone: undefined,
-        phone_confirmed_at: undefined,
-        confirmation_sent_at: undefined,
-        confirmed_at: new Date().toISOString(),
-        recovery_sent_at: undefined,
-        new_email: undefined,
-        email_change_sent_at: undefined,
-        new_phone: undefined,
-        invited_at: undefined,
-        action_link: undefined,
-        is_sso_user: false,
-        factors: undefined
-      };
-      
-      const mockSession: Session = {
-        user: mockUser,
-        access_token: 'demo-token',
-        refresh_token: 'demo-refresh',
-        expires_in: 3600,
-        expires_at: Math.floor(Date.now() / 1000) + 3600,
-        token_type: 'bearer'
-      };
-      
-      return { user: mockUser, session: mockSession };
-    }
-    return { user: null, session: null };
-  };
-
-  const { user: initialUser, session: initialSession } = initializeMockUser();
-  const [user, setUser] = useState<User | null>(initialUser);
-  const [session, setSession] = useState<Session | null>(initialSession);
-  const [loading, setLoading] = useState<boolean>(!isSupabaseConfigured ? false : true);
+  // Initialize state for local authentication
+  const [user, setUser] = useState<LocalUser | null>(null);
+  const [session, setSession] = useState<LocalSession | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
 
 
 
   useEffect(() => {
-    // If Supabase is not configured, we already have mock user initialized
-    if (!isSupabaseConfigured) {
-      console.log('Supabase not configured, using demo mode');
-      return;
-    }
-
-    // Initialize auth without blocking
+    // Check for existing session on app startup
     const initializeAuth = async () => {
       try {
-        const { data: { session }, error } = await supabase.auth.getSession();
+        console.log('Checking for existing session...');
+        const existingSession = await getCurrentSession();
+        const existingUser = await getCurrentUser();
         
-        if (error) {
-          console.log('Error getting session:', error.message);
-          // Clear any invalid stored session
-          if (error.message.includes('Invalid Refresh Token') || error.message.includes('refresh_token_not_found')) {
-            console.log('Clearing invalid session data');
-            await clearAuthStorage();
-            await supabase.auth.signOut();
-          }
+        if (existingSession && existingUser) {
+          console.log('Found existing session for user:', existingUser.email);
+          setSession(existingSession);
+          setUser(existingUser);
+        } else {
+          console.log('No existing session found');
+          setSession(null);
+          setUser(null);
         }
-        
-        setSession(session);
-        setUser(session?.user ?? null);
       } catch (error) {
-        console.log('Auth initialization error:', error instanceof Error ? error.message : String(error));
-        // Don't fail completely on network errors - just set to null state
+        console.error('Error initializing auth:', error);
         setSession(null);
         setUser(null);
       } finally {
@@ -107,97 +59,50 @@ export const [AuthProvider, useAuth] = createContextHook<AuthContextType>(() => 
       }
     };
 
-    // Run initialization without awaiting
     initializeAuth();
-
-    // Listen for auth changes with error handling
-    let subscription: { unsubscribe: () => void } | null = null;
-    
-    try {
-      const { data } = supabase.auth.onAuthStateChange(
-        async (event: AuthChangeEvent, session: Session | null) => {
-          console.log('Auth state changed:', event, session?.user?.email);
-          setSession(session);
-          setUser(session?.user ?? null);
-          setLoading(false);
-
-          // Create or update profile when user signs in
-          if (event === 'SIGNED_IN' && session?.user) {
-            try {
-              const { error } = await supabase
-                .from('profiles')
-                .upsert({
-                  id: session.user.id,
-                  email: session.user.email!,
-                  full_name: session.user.user_metadata?.full_name || null,
-                  updated_at: new Date().toISOString(),
-                }, {
-                  onConflict: 'id'
-                });
-              
-              if (error && error.code !== '42P01' && error.code !== 'MOCK_CLIENT') {
-                console.log('Error creating/updating profile:', error.message);
-              }
-            } catch (error) {
-              console.log('Profile update error:', error instanceof Error ? error.message : String(error));
-            }
-          }
-        }
-      );
-      subscription = data.subscription;
-    } catch (error) {
-      console.log('Error setting up auth listener:', error instanceof Error ? error.message : String(error));
-    }
-
-    return () => {
-      if (subscription) {
-        subscription.unsubscribe();
-      }
-    };
-  }, [isSupabaseConfigured]);
+  }, []);
 
   const signUp = async (email: string, password: string, fullName?: string): Promise<{ error: any; needsSurvey?: boolean }> => {
-    if (!isSupabaseConfigured) {
-      console.log('Demo mode: Simulating signup');
-      return { error: null, needsSurvey: true };
-    }
-
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim().toLowerCase(),
-        password,
-        options: {
-          data: {
-            full_name: fullName?.trim(),
-          },
-        },
-      });
+      console.log('Creating new user:', email);
+      const { user, error } = await createUser(email, password, fullName);
       
-      // If signup is successful and user is immediately signed in (no email confirmation required)
-      const needsSurvey = Boolean(!error && data.user && data.session);
-      
-      return { error, needsSurvey };
+      if (error || !user) {
+        return { error: { message: error || 'Failed to create user' }, needsSurvey: false };
+      }
+
+      // Create session for the new user
+      const newSession = await createSession(user);
+      setUser(user);
+      setSession(newSession);
+
+      console.log('Signup successful for user:', user.email);
+      return { error: null, needsSurvey: true };
     } catch (error) {
-      console.log('Signup network error:', error instanceof Error ? error.message : String(error));
-      return { error: { message: 'Network error during signup. Please check your connection.' } };
+      console.error('Signup error:', error);
+      return { error: { message: 'Failed to create account' }, needsSurvey: false };
     }
   };
 
   const signIn = async (email: string, password: string) => {
-    if (!isSupabaseConfigured) {
-      console.log('Demo mode: Simulating signin');
-      return { error: null };
-    }
-
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
-      });
-      return { error };
+      console.log('Attempting to sign in user:', email);
+      const { user, error } = await authenticateUser(email, password);
+      
+      if (error || !user) {
+        return { error: { message: error || 'Invalid credentials' } };
+      }
+
+      // Create session for the authenticated user
+      const newSession = await createSession(user);
+      setUser(user);
+      setSession(newSession);
+
+      console.log('Sign in successful for user:', user.email);
+      return { error: null };
     } catch (error) {
-      console.log('Signin network error:', error instanceof Error ? error.message : String(error));
-      return { error: { message: 'Network error during signin. Please check your connection.' } };
+      console.error('Signin error:', error);
+      return { error: { message: 'Failed to sign in' } };
     }
   };
 
@@ -205,34 +110,65 @@ export const [AuthProvider, useAuth] = createContextHook<AuthContextType>(() => 
 
   const signOut = async () => {
     try {
-      if (isSupabaseConfigured) {
-        const { error } = await supabase.auth.signOut();
-      }
-      // Clear local state regardless of API response
+      console.log('Signing out user...');
+      await clearSession();
       setSession(null);
       setUser(null);
+      console.log('Successfully signed out');
       return { error: null };
     } catch (error) {
       console.error('Error during sign out:', error);
-      // Still clear local state even if API call fails
+      // Still clear local state even if clearing fails
       setSession(null);
       setUser(null);
-      return { error };
+      return { error: { message: 'Failed to sign out' } };
     }
   };
 
-  const resetPassword = async (email: string) => {
-    if (!isSupabaseConfigured) {
-      console.log('Demo mode: Simulating password reset');
-      return { error: null };
-    }
-
+  const updateProfile = async (updates: Partial<Omit<LocalUser, 'id' | 'email' | 'password'>>) => {
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email);
-      return { error };
+      if (!user) {
+        return { error: { message: 'No user logged in' } };
+      }
+
+      console.log('Updating user profile...');
+      const { success, error } = await updateUserProfile(user.id, updates);
+      
+      if (!success || error) {
+        return { error: { message: error || 'Failed to update profile' } };
+      }
+
+      // Update local user state
+      setUser({ ...user, ...updates });
+      console.log('Profile updated successfully');
+      return { error: null };
     } catch (error) {
-      console.log('Password reset network error:', error instanceof Error ? error.message : String(error));
-      return { error: { message: 'Network error during password reset. Please check your connection.' } };
+      console.error('Error updating profile:', error);
+      return { error: { message: 'Failed to update profile' } };
+    }
+  };
+
+  const deleteAccount = async () => {
+    try {
+      if (!user) {
+        return { error: { message: 'No user logged in' } };
+      }
+
+      console.log('Deleting user account...');
+      const { success, error } = await deleteUserAccount(user.id);
+      
+      if (!success || error) {
+        return { error: { message: error || 'Failed to delete account' } };
+      }
+
+      // Clear local state
+      setUser(null);
+      setSession(null);
+      console.log('Account deleted successfully');
+      return { error: null };
+    } catch (error) {
+      console.error('Error deleting account:', error);
+      return { error: { message: 'Failed to delete account' } };
     }
   };
 
@@ -240,10 +176,11 @@ export const [AuthProvider, useAuth] = createContextHook<AuthContextType>(() => 
     user,
     session,
     loading,
+    isAuthenticated: Boolean(user && session),
     signUp,
     signIn,
-
     signOut,
-    resetPassword,
+    updateProfile,
+    deleteAccount,
   };
 });

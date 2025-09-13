@@ -46,11 +46,7 @@ export default function SubscriptionScreen() {
             console.log('✅ Purchase successful via RevenueCat');
             // Refresh subscription state to update isPremium
             await refreshSubscription();
-            if (router.canGoBack()) {
-              router.back();
-            } else {
-              router.replace('/(tabs)');
-            }
+            router.replace('/(tabs)');
             return;
           } else {
             console.log('❌ RevenueCat purchase failed, trying fallback');
@@ -66,11 +62,7 @@ export default function SubscriptionScreen() {
         console.log('✅ Purchase successful via fallback');
         // Refresh subscription state to update isPremium
         await refreshSubscription();
-        if (router.canGoBack()) {
-          router.back();
-        } else {
-          router.replace('/(tabs)');
-        }
+        router.replace('/(tabs)');
       }
     } catch (error) {
       Alert.alert('Error', 'Something went wrong. Please try again.');
@@ -106,11 +98,7 @@ export default function SubscriptionScreen() {
         console.log('✅ Purchases restored successfully');
         // Refresh subscription state to update isPremium
         await refreshSubscription();
-        if (router.canGoBack()) {
-          router.back();
-        } else {
-          router.replace('/(tabs)');
-        }
+        router.replace('/(tabs)');
       } else {
         Alert.alert('No Purchases Found', 'No active purchases were found to restore.');
       }
@@ -159,11 +147,7 @@ export default function SubscriptionScreen() {
           title: 'Premium Subscription',
           headerRight: () => (
             <TouchableOpacity onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace('/(tabs)');
-              }
+              router.replace('/(tabs)');
             }}>
               <X size={24} color={colors.text} />
             </TouchableOpacity>

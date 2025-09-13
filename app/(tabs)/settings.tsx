@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, Switch, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { User, Droplets, Clock, Moon, Sun, LogOut, Crown, Star } from 'lucide-react-native';
 import { router } from 'expo-router';
@@ -14,8 +14,10 @@ import { fastingProtocols } from '@/constants/fasting';
 export default function SettingsScreen() {
   const { settings, updateSettings } = useFasting();
   const { colors, toggleTheme, isDark } = useTheme();
-  const { signOut, user } = useAuth();
+  const { signOut, user, deleteAccount } = useAuth();
   const { isPremium, isTrialing, trialDaysLeft, subscription } = useSubscription();
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   
   const handleToggleNotifications = () => {
     updateSettings({ notifications: !settings.notifications });
@@ -34,18 +36,61 @@ export default function SettingsScreen() {
   };
   
   const handleSignOut = () => {
+    setIsSigningOut(true);
+    
+    // Show alert after a brief moment to display the loader
+    setTimeout(() => {
+      Alert.alert(
+        'Sign Out',
+        'Are you sure you want to sign out?',
+        [
+          { 
+            text: 'Cancel', 
+            style: 'cancel',
+            onPress: () => setIsSigningOut(false)
+          },
+          {
+            text: 'Yes',
+            style: 'destructive',
+            onPress: async () => {
+              const { error } = await signOut();
+              if (error) {
+                Alert.alert('Error', 'Failed to sign out');
+                setIsSigningOut(false);
+              } else {
+                // Navigate to login screen after successful sign out
+                router.replace('/login');
+              }
+            },
+          },
+        ]
+      );
+    }, 300); // Small delay to show the loader
+  };
+
+  const handleDeleteAccount = () => {
     Alert.alert(
-      'Sign Out',
-      'Are you sure you want to sign out?',
+      'Delete Account',
+      'Are you sure you want to delete your account? This action cannot be undone and all your data will be permanently removed.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Sign Out',
+          text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            const { error } = await signOut();
-            if (error) {
-              Alert.alert('Error', 'Failed to sign out');
+            setIsDeletingAccount(true);
+            try {
+              const { error } = await deleteAccount();
+              if (error) {
+                Alert.alert('Error', 'Failed to delete account');
+              } else {
+                // Account deleted successfully, user will be automatically signed out and redirected to login
+                router.replace('/login');
+              }
+            } catch (error) {
+              Alert.alert('Error', 'Failed to delete account');
+            } finally {
+              setIsDeletingAccount(false);
             }
           },
         },
@@ -328,7 +373,7 @@ export default function SettingsScreen() {
         )}
       </Card>
       
-      {/* <Card style={styles.section}>
+       <Card style={styles.section}>
         <View style={styles.sectionHeader}>
           <User size={20} color={colors.primary} />
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Account</Text>
@@ -340,14 +385,25 @@ export default function SettingsScreen() {
         </View>
         
         <Button
-          title="Sign Out"
+          title={isSigningOut ? "Signing Out..." : "Sign Out"}
           onPress={handleSignOut}
           variant="outline"
           style={styles.signOutButton}
-          icon={<LogOut size={18} color={colors.danger} />}
+          disabled={isSigningOut}
+          loading={isSigningOut}
           testID="sign-out-button"
         />
-      </Card> */}
+        
+        <Button
+          title={isDeletingAccount ? "Deleting..." : "Delete Account"}
+          onPress={handleDeleteAccount}
+          variant="outline"
+          style={styles.deleteAccountButton}
+          disabled={isDeletingAccount}
+          loading={isDeletingAccount}
+          testID="delete-account-button"
+        />
+      </Card> 
     </ScrollView>
   );
 }
@@ -412,6 +468,11 @@ const styles = StyleSheet.create({
   },
   signOutButton: {
     borderColor: '#ef4444',
+  },
+  deleteAccountButton: {
+    borderColor: '#dc2626',
+    backgroundColor: '#fef2f2',
+    marginTop: 8,
   },
   premiumStatus: {
     marginBottom: 16,
